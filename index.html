@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dynamic Inventory Control Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f6f9;margin:20px}
+h1{text-align:center}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid #ccc;padding:6px;text-align:center}
+th{background:#0b5ed7;color:#fff}
+input,select{width:90%;padding:4px}
+.card{display:inline-block;background:#fff;padding:15px;margin:10px;border-radius:8px;box-shadow:0 2px 5px #bbb;min-width:180px}
+.green{background:#28a745;color:#fff}
+.yellow{background:#ffc107}
+.red{background:#dc3545;color:#fff}
+canvas{max-width:900px;margin-top:20px}
+</style>
+</head>
+<body>
+<h1>Dynamic Inventory Control Dashboard</h1>
+
+<table id="tbl">
+<thead>
+<tr>
+<th>Item</th><th>D</th><th>S</th><th>H</th><th>Unit Cost</th>
+<th>Stock</th><th>Lead Days</th><th>Current Q</th><th>Z</th>
+<th>EOQ</th><th>ROP</th><th>Safety Stock</th><th>Current Cost</th><th>EOQ Cost</th><th>ABC</th><th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><input value="Item 1"></td>
+<td><input type="number" value="1000"></td>
+<td><input type="number" value="50"></td>
+<td><input type="number" value="5"></td>
+<td><input type="number" value="100"></td>
+<td><input type="number" value="200"></td>
+<td><input type="number" value="7"></td>
+<td><input type="number" value="150"></td>
+<td><input type="number" value="1.65"></td>
+<td class="eoq"></td><td class="rop"></td><td class="ss"></td>
+<td class="ccost"></td><td class="ecost"></td><td class="abc"></td><td class="status"></td>
+</tr>
+</tbody>
+</table>
+
+<div>
+<div id="reorder" class="card"></div>
+<div id="green" class="card green"></div>
+<div id="yellow" class="card yellow"></div>
+<div id="red" class="card red"></div>
+</div>
+
+<canvas id="costChart"></canvas>
+
+<script>
+let chart;
+
+function update(){
+ const row=document.querySelector("#tbl tbody tr");
+ const c=row.querySelectorAll("input");
+ const D=+c[1].value,S=+c[2].value,H=+c[3].value,U=+c[4].value;
+ const stock=+c[5].value,L=+c[6].value,Q=+c[7].value,Z=+c[8].value;
+ const eoq=Math.sqrt((2*D*S)/H);
+ const daily=D/365;
+ const ss=Z*Math.sqrt(L)*daily;
+ const rop=daily*L+ss;
+ const current=(D/Q)*S+(Q/2)*H;
+ const eoqcost=(D/eoq)*S+(eoq/2)*H;
+ const acv=D*U;
+ let abc="C"; if(acv>=80000) abc="A"; else if(acv>=15000) abc="B";
+ let status="GREEN"; if(stock<=rop) status="RED"; else if(stock<=rop*1.2) status="YELLOW";
+
+ row.querySelector(".eoq").textContent=eoq.toFixed(2);
+ row.querySelector(".rop").textContent=rop.toFixed(2);
+ row.querySelector(".ss").textContent=ss.toFixed(2);
+ row.querySelector(".ccost").textContent=current.toFixed(2);
+ row.querySelector(".ecost").textContent=eoqcost.toFixed(2);
+ row.querySelector(".abc").textContent=abc;
+ row.querySelector(".status").textContent=status;
+
+ document.getElementById("reorder").innerHTML="<b>Reorder:</b> "+(stock<=rop?"YES":"NO");
+ document.getElementById("green").innerHTML="Green: "+(status=="GREEN"?1:0);
+ document.getElementById("yellow").innerHTML="Yellow: "+(status=="YELLOW"?1:0);
+ document.getElementById("red").innerHTML="Red: "+(status=="RED"?1:0);
+
+ let xs=[],ys=[];
+ for(let q=20;q<=600;q+=10){
+   xs.push(q);
+   ys.push((D/q)*S+(q/2)*H);
+ }
+ if(chart) chart.destroy();
+ chart=new Chart(document.getElementById("costChart"),{
+   type:"line",
+   data:{labels:xs,datasets:[{label:"Inventory Cost",data:ys}]},
+   options:{plugins:{title:{display:true,text:"Inventory Cost vs Order Quantity (EOQ)"}}}
+ });
+}
+document.querySelectorAll("input").forEach(i=>i.addEventListener("input",update));
+update();
+</script>
+</body>
+</html>
